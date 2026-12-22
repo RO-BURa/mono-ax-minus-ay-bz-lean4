@@ -25,7 +25,7 @@ def monoTriples (a b n : ℕ) (col : ℕ → Bool) : ℕ :=
 /-- the minimum over all 2-colourings -/
 def Mmin (a b n : ℕ) : ℕ := sInf {m | ∃ col : ℕ → Bool, monoTriples a b n col = m}
 
-/-- the conjectured (and, for `a ≥ 5b + 2`, proved) minimum -/
+/-- the conjectured (and, for `a ≥ 3b + 3`, proved) minimum -/
 def Lstar (a b n : ℕ) : ℕ := ∑ s ∈ Icc 1 (n / a / a), (n / a - b * s)
 
 /-- the extremal colouring: multiples of `a` red (`true`), everything else blue -/

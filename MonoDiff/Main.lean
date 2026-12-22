@@ -1,19 +1,20 @@
 /-
   MonoDiff.Main — the main theorem.
 
-  For `b ≥ 1`, `a ≥ 5b + 2`, `gcd(a, b) = 1` and every `n`:
+  For `b ≥ 1`, `a ≥ 3b + 3`, `gcd(a, b) = 1` and every `n`:
         min over 2-colourings of [1, n] of #monochromatic (x, y, z) with a(x − y) = b z  =  L*,
   attained by colouring the multiples of `a` red (`Mmin_eq`).
-  Corollary (`Mmin_eq_b1`): the case `b = 1`, i.e. `ax − ay = z`, for every `a ≥ 7`.
+  Corollary (`Mmin_eq_b1`): the case `b = 1`, i.e. `ax − ay = z`, for every `a ≥ 6`.
 
   Lower bound, after swapping colours so that `2R ≤ n` (`D = n − 2R ≥ 0`):
   * case B (`D ≥ bT + 2E`): every blue `a t` costs at least `2E` extra pairs, so
     `M ≥ ∑ S_R(b t) + 2E k ≥ L*` by `mult_bound`;
-  * case A (`D < bT + 2E`): `M ≥ ∑ pmin(b t)`, and `two_pmin` + `triangle` over the
-    gaps `b h`, `2 b h` (`h ≤ H = ⌊T/2⌋`) give `6M ≥ H(n − 3D) − 3bH(H+1)`;
-    `arith` closes the gap to `L*`.
+  * case A (`D < bT + 2E`): `M ≥ ∑ pmin(b t)`; `two_pmin` with the Fejér weights
+    `T + 1 − t` and `fejer` give `8M ≥ nT − n − 2DT − bT(T + 2)`;
+    `arith` (this is where `a ≥ 3b + 3` is used) closes the gap to `L*`.
 -/
 import MonoDiff.Multiples
+import MonoDiff.Fejer
 
 open Finset
 
@@ -21,19 +22,52 @@ noncomputable section
 
 namespace MonoDiff
 
-/-- the arithmetic step of case A -/
-lemma arith (a b T E H n D : ℤ) (hb : 1 ≤ b) (hab : 5 * b + 2 ≤ a) (hE : 1 ≤ E) (hET : a * E ≤ T)
-    (hH : 2 * H ≤ T) (hH' : T ≤ 2 * H + 1) (hn : a * T ≤ n) (hD0 : 0 ≤ D)
-    (hD : D + 1 ≤ b * T + 2 * E) :
-    12 * E * T - 6 * b * E * (E + 1) ≤ 2 * (H * (n - 3 * D) - 3 * b * H * (H + 1)) := by
-  have hH0 : 0 ≤ H := by nlinarith
-  have h1 : H * (a * T) ≤ H * n := mul_le_mul_of_nonneg_left hn hH0
-  have h2 : H * D ≤ H * (b * T + 2 * E - 1) := mul_le_mul_of_nonneg_left (by linarith) hH0
-  have h3 : H * ((5 * b + 2) * T) ≤ H * (a * T) := mul_le_mul_of_nonneg_left (by nlinarith) hH0
-  nlinarith [mul_nonneg hH0 (sub_nonneg.2 hH), mul_nonneg (sub_nonneg.2 hH') (sub_nonneg.2 hH),
-    mul_nonneg (sub_nonneg.2 hE) (sub_nonneg.2 hb), mul_nonneg (sub_nonneg.2 hET) (sub_nonneg.2 hb),
-    mul_nonneg (sub_nonneg.2 hET) (sub_nonneg.2 hE), mul_nonneg (sub_nonneg.2 hab) (sub_nonneg.2 hE),
-    mul_nonneg (sub_nonneg.2 hH') hH0, mul_nonneg (sub_nonneg.2 hH') (sub_nonneg.2 hb)]
+/-- the arithmetic step of case A: with `n ≥ aT`, `aE ≤ T`, `D ≤ bT + 2E − 1` and `a ≥ 3b + 3`,
+    `8 L* ≤ nT − n − bT(T + 2) − 2DT` -/
+lemma arith (a b T E n D : ℤ) (hb : 1 ≤ b) (hab : 3 * b + 3 ≤ a) (hE : 1 ≤ E) (hET : a * E ≤ T)
+    (hn : a * T ≤ n) (hD : D + 1 ≤ b * T + 2 * E) :
+    4 * (2 * E * T - b * E * (E + 1)) ≤ n * T - n - b * T * (T + 2) - 2 * D * T := by
+  have ha : 6 ≤ a := by linarith
+  have hT : 6 ≤ T := by nlinarith
+  have h1 : a * T * (T - 1) ≤ n * (T - 1) := mul_le_mul_of_nonneg_right hn (by linarith)
+  have h2 : 2 * D * T ≤ 2 * (b * T + 2 * E - 1) * T := by nlinarith
+  -- the bound is increasing in T for T ≥ aE ...
+  have haT : a ≤ T := by nlinarith
+  have h6E : 6 * E ≤ a * E := by nlinarith
+  have h3 : 3 * (T + a * E) ≤ (a - 3 * b) * (T + a * E) :=
+    mul_le_mul_of_nonneg_right (by linarith) (by nlinarith)
+  have hbr : 0 ≤ (a - 3 * b) * (T + a * E) - a - 2 * b - 12 * E + 2 := by nlinarith
+  have hmono := mul_nonneg (sub_nonneg.2 hET) hbr
+  -- ... and nonnegative at T = aE
+  have hP : 0 ≤ a ^ 3 - 3 * b * a ^ 2 - 12 * a + 4 * b := by nlinarith
+  have hPQ : 0 ≤ a ^ 3 - (3 * b + 1) * a ^ 2 - (2 * b + 10) * a + 8 * b := by nlinarith
+  have hfa : 0 ≤ E * ((E - 1) * (a ^ 3 - 3 * b * a ^ 2 - 12 * a + 4 * b)
+      + (a ^ 3 - (3 * b + 1) * a ^ 2 - (2 * b + 10) * a + 8 * b)) := by
+    apply mul_nonneg (by linarith)
+    have := mul_nonneg (sub_nonneg.2 hE) hP
+    linarith
+  nlinarith
+
+/-- `6 Σ_{t=1}^{T} t² = T (T + 1) (2T + 1)` -/
+lemma sum_Icc_sq_six (T : ℕ) : 6 * ∑ t ∈ Icc 1 T, (t : ℤ) ^ 2 = (T : ℤ) * (T + 1) * (2 * T + 1) := by
+  induction T with
+  | zero => simp
+  | succ T ih => rw [sum_Icc_succ_top (by omega), mul_add, ih]; push_cast; ring
+
+/-- `2 Σ_{t=1}^{T} (T + 1 − t) = T (T + 1)` -/
+lemma sum_W (T : ℕ) : 2 * ∑ t ∈ Icc 1 T, ((T : ℤ) + 1 - t) = (T : ℤ) * (T + 1) := by
+  have h := sum_Icc_id_two T
+  rw [sum_sub_distrib, sum_const, Nat.card_Icc, nsmul_eq_mul]
+  push_cast; linarith
+
+/-- `6 Σ_{t=1}^{T} (T + 1 − t) t = T (T + 1) (T + 2)` -/
+lemma sum_Wt (T : ℕ) : 6 * ∑ t ∈ Icc 1 T, ((T : ℤ) + 1 - t) * t = (T : ℤ) * (T + 1) * (T + 2) := by
+  have h1 := sum_Icc_id_two T
+  have h2 := sum_Icc_sq_six T
+  have e : ∑ t ∈ Icc 1 T, ((T : ℤ) + 1 - t) * t
+      = ((T : ℤ) + 1) * ∑ t ∈ Icc 1 T, (t : ℤ) - ∑ t ∈ Icc 1 T, (t : ℤ) ^ 2 := by
+    rw [mul_sum, ← sum_sub_distrib]; apply sum_congr rfl; intro t _; ring
+  rw [e]; nlinarith
 
 /-- closed form: `2 L* = 2 E T − b E (E + 1)` -/
 lemma Lstar_two {a b n : ℕ} (ha : 0 < a) (hab : b ≤ a) :
@@ -54,7 +88,7 @@ lemma Lstar_two {a b n : ℕ} (ha : 0 < a) (hab : b ≤ a) :
   push_cast; ring
 
 /-- the lower bound when red is the smaller colour -/
-theorem lower_of_half {a b n : ℕ} (hb : 1 ≤ b) (hab : 5 * b + 2 ≤ a) (hcop : Nat.Coprime a b)
+theorem lower_of_half {a b n : ℕ} (hb : 1 ≤ b) (hab : 3 * b + 3 ≤ a) (hcop : Nat.Coprime a b)
     (col : ℕ → Bool) (hR : 2 * redCount n col ≤ n) : Lstar a b n ≤ monoTriples a b n col := by
   have ha : 0 < a := by omega
   have hba : b ≤ a := by omega
@@ -97,60 +131,69 @@ theorem lower_of_half {a b n : ℕ} (hb : 1 ≤ b) (hab : 5 * b + 2 ≤ a) (hcop
     unfold blueMult at hm
     rw [← hT, ← hE] at hm
     linarith
-  · -- case A
+  · -- case A: D = n − 2R < bT + 2E; average `2 min(S_R, S_B) ≥ (S_R + S_B) − D − g` with
+    -- Fejér weights `T + 1 − t` and use `fejer`
     rw [not_le] at hcase
-    set H : ℕ := T / 2 with hH
     set D : ℤ := (n : ℤ) - 2 * R with hD
     have hR' : (2 * R : ℤ) ≤ n := by exact_mod_cast hR
-    -- per gap h
-    have hpt : ∀ h ∈ Icc 1 H, (n : ℤ) - 3 * D - 6 * (b * (h : ℤ))
-        ≤ 4 * pmin n (b * h) col + 2 * pmin n (b * (2 * h)) col := by
-      intro h hh
-      simp only [mem_Icc] at hh
-      have h2 : b * (2 * h) ≤ b * T := Nat.mul_le_mul_left _ (by omega)
-      have hg2 : 2 * (b * h) ≤ n := by
-        have : 2 * (b * h) = b * (2 * h) := by ring
-        omega
-      have e : b * (2 * h) = 2 * (b * h) := by ring
-      have t1 := two_pmin (g := b * h) (by omega) col hR
-      have t2 := two_pmin (g := 2 * (b * h)) hg2 col hR
-      have t3 := triangle hg2 col
-      rw [e]
-      push_cast at t1 t2 t3 ⊢
-      rw [← hRdef] at t1 t2
-      linarith
+    have hpt : ∀ t ∈ Icc 1 T, ((T : ℤ) + 1 - t)
+          * (((pairs n (b * t) col true : ℤ) + pairs n (b * t) col false) - D - b * t)
+        ≤ ((T : ℤ) + 1) * (2 * pmin n (b * t) col) := by
+      intro t ht
+      simp only [mem_Icc] at ht
+      have hbt : b * t ≤ n := le_trans (Nat.mul_le_mul_left _ ht.2) hbT
+      have t1 := two_pmin hbt col hR
+      have hp := pmin_nonneg n (b * t) col
+      have ht1 : (1 : ℤ) ≤ t := by exact_mod_cast ht.1
+      have ht2 : (t : ℤ) ≤ T := by exact_mod_cast ht.2
+      push_cast at t1
+      rw [← hRdef] at t1
+      calc ((T : ℤ) + 1 - t) * (((pairs n (b * t) col true : ℤ) + pairs n (b * t) col false) - D - b * t)
+          ≤ ((T : ℤ) + 1 - t) * (2 * pmin n (b * t) col) :=
+            mul_le_mul_of_nonneg_left (by rw [hD]; linarith) (by linarith)
+        _ ≤ ((T : ℤ) + 1) * (2 * pmin n (b * t) col) :=
+            mul_le_mul_of_nonneg_right (by linarith) (by linarith)
     have hsum := sum_le_sum hpt
-    -- the left side
-    have hleft : ∑ h ∈ Icc 1 H, ((n : ℤ) - 3 * D - 6 * (b * (h : ℤ)))
-        = (H : ℤ) * (n - 3 * D) - 3 * b * H * (H + 1) := by
-      rw [sum_sub_distrib, sum_const, Nat.card_Icc, nsmul_eq_mul, ← mul_sum, ← mul_sum,
-        show (6 : ℤ) * (b * ∑ h ∈ Icc 1 H, (h : ℤ)) = 3 * b * (2 * ∑ h ∈ Icc 1 H, (h : ℤ)) by ring,
-        sum_Icc_id_two]
-      push_cast; ring
-    -- the right side is at most 6 ∑ pmin
-    have hP1 : ∑ h ∈ Icc 1 H, pmin n (b * h) col ≤ ∑ t ∈ Icc 1 T, pmin n (b * t) col := by
-      apply sum_le_sum_of_subset_of_nonneg
-      · intro h hh; simp only [mem_Icc] at hh ⊢; omega
-      · intro t _ _; exact pmin_nonneg _ _ _
-    have hP2 : ∑ h ∈ Icc 1 H, pmin n (b * (2 * h)) col ≤ ∑ t ∈ Icc 1 T, pmin n (b * t) col := by
-      rw [← sum_image (s := Icc 1 H) (g := fun h => 2 * h) (f := fun t => pmin n (b * t) col)]
-      · apply sum_le_sum_of_subset_of_nonneg
-        · intro t ht
-          simp only [mem_image, mem_Icc] at ht ⊢
-          obtain ⟨h, hh, rfl⟩ := ht; omega
-        · intro t _ _; exact pmin_nonneg _ _ _
-      · intro h1 _ h2 _ e; simpa using e
-    have hP : ∑ t ∈ Icc 1 T, pmin n (b * t) col
-        ≤ ∑ t ∈ Icc 1 T, (pairs n (b * t) col (col (a * t)) : ℤ) :=
+    have hF := fejer hbT col
+    -- expand the sums
+    set SA : ℤ := ∑ t ∈ Icc 1 T, ((T : ℤ) + 1 - t)
+      * ((pairs n (b * t) col true : ℤ) + pairs n (b * t) col false) with hSA
+    set SW : ℤ := ∑ t ∈ Icc 1 T, ((T : ℤ) + 1 - t) with hSW
+    set SWt : ℤ := ∑ t ∈ Icc 1 T, ((T : ℤ) + 1 - t) * t with hSWt
+    set SP : ℤ := ∑ t ∈ Icc 1 T, pmin n (b * t) col with hSP
+    have e1 : ∑ t ∈ Icc 1 T, ((T : ℤ) + 1 - t)
+          * (((pairs n (b * t) col true : ℤ) + pairs n (b * t) col false) - D - b * t)
+        = SA - D * SW - b * SWt := by
+      rw [hSA, hSW, hSWt, mul_sum, mul_sum, ← sum_sub_distrib, ← sum_sub_distrib]
+      apply sum_congr rfl; intro t _; ring
+    have e2 : ∑ t ∈ Icc 1 T, ((T : ℤ) + 1) * (2 * pmin n (b * t) col) = 2 * ((T : ℤ) + 1) * SP := by
+      rw [hSP, mul_sum]; apply sum_congr rfl; intro t _; ring
+    have e3 : ∑ t ∈ Icc 1 T, ((T : ℤ) + 1 - t) * ((n : ℤ) - b * t) = n * SW - b * SWt := by
+      rw [hSW, hSWt, mul_sum, mul_sum, ← sum_sub_distrib]
+      apply sum_congr rfl; intro t _; ring
+    rw [e1, e2] at hsum
+    rw [e3] at hF
+    have hW := sum_W T
+    have hWt := sum_Wt T
+    rw [← hSW] at hW
+    rw [← hSWt] at hWt
+    have hP : SP ≤ ∑ t ∈ Icc 1 T, (pairs n (b * t) col (col (a * t)) : ℤ) :=
       sum_le_sum (fun t _ => pmin_le _ _ _ _)
-    rw [sum_add_distrib, ← mul_sum, ← mul_sum] at hsum
-    have hAr := arith a b T E H n D (by exact_mod_cast hb) (by exact_mod_cast hab)
-      (by exact_mod_cast hE0) (by exact_mod_cast hET) (by omega) (by omega)
-      (by exact_mod_cast hTn) (by linarith) (by linarith)
-    nlinarith
+    have hAr := arith a b T E n D (by exact_mod_cast hb) (by exact_mod_cast hab)
+      (by exact_mod_cast hE0) (by exact_mod_cast hET) (by exact_mod_cast hTn) (by linarith)
+    have hT1 : (0 : ℤ) < (T : ℤ) + 1 := by positivity
+    -- 8 (T + 1) SP ≥ (T + 1) (nT − n − bT(T + 2) − 2DT) ≥ (T + 1) 8 L*
+    have key : ((T : ℤ) + 1) * (8 * (Lstar a b n : ℤ)) ≤ ((T : ℤ) + 1) * (8 * SP) := by
+      have hDW : 2 * (D * SW) = D * ((T : ℤ) * (T + 1)) := by rw [← hW]; ring
+      have hbW : 6 * (b * SWt) = b * ((T : ℤ) * (T + 1) * (T + 2)) := by rw [← hWt]; ring
+      have hnW : 2 * (n * SW) = n * ((T : ℤ) * (T + 1)) := by rw [← hW]; ring
+      have hA' := mul_le_mul_of_nonneg_left hAr hT1.le
+      nlinarith
+    have := le_of_mul_le_mul_left key hT1
+    linarith
 
 /-- the lower bound for every colouring -/
-theorem lower_bound {a b n : ℕ} (hb : 1 ≤ b) (hab : 5 * b + 2 ≤ a) (hcop : Nat.Coprime a b)
+theorem lower_bound {a b n : ℕ} (hb : 1 ≤ b) (hab : 3 * b + 3 ≤ a) (hcop : Nat.Coprime a b)
     (col : ℕ → Bool) : Lstar a b n ≤ monoTriples a b n col := by
   by_cases hR : 2 * redCount n col ≤ n
   · exact lower_of_half hb hab hcop col hR
@@ -213,10 +256,10 @@ theorem monoTriples_colMul {a b n : ℕ} (ha : 0 < a) (hcop : Nat.Coprime a b) :
   intro u _
   rw [Nat.mul_div_cancel_left u ha]
 
-/-- **Main theorem.** For `b ≥ 1`, `a ≥ 5b + 2` and `gcd(a, b) = 1`, every `n`:
+/-- **Main theorem.** For `b ≥ 1`, `a ≥ 3b + 3` and `gcd(a, b) = 1`, every `n`:
     the minimum number of monochromatic solutions of `a(x − y) = b z` in a 2-colouring
     of `[1, n]` is `L* = ∑_{s=1}^{⌊n/a²⌋} (⌊n/a⌋ − b s)`. -/
-theorem Mmin_eq {a b n : ℕ} (hb : 1 ≤ b) (hab : 5 * b + 2 ≤ a) (hcop : Nat.Coprime a b) :
+theorem Mmin_eq {a b n : ℕ} (hb : 1 ≤ b) (hab : 3 * b + 3 ≤ a) (hcop : Nat.Coprime a b) :
     Mmin a b n = Lstar a b n := by
   have ha : 0 < a := by omega
   apply le_antisymm
@@ -229,9 +272,9 @@ theorem Mmin_eq {a b n : ℕ} (hb : 1 ≤ b) (hab : 5 * b + 2 ≤ a) (hcop : Nat
     rintro m ⟨col, rfl⟩
     exact lower_bound hb hab hcop col
 
-/-- **Corollary** (`b = 1`): for `a ≥ 7` and every `n`, the minimum number of monochromatic
+/-- **Corollary** (`b = 1`): for `a ≥ 6` and every `n`, the minimum number of monochromatic
     solutions of `ax − ay = z` in a 2-colouring of `[1, n]` is `∑_{s=1}^{⌊n/a²⌋} (⌊n/a⌋ − s)`. -/
-theorem Mmin_eq_b1 {a n : ℕ} (ha : 7 ≤ a) : Mmin a 1 n = Lstar a 1 n :=
+theorem Mmin_eq_b1 {a n : ℕ} (ha : 6 ≤ a) : Mmin a 1 n = Lstar a 1 n :=
   Mmin_eq le_rfl (by omega) (Nat.coprime_one_right a)
 
 end MonoDiff

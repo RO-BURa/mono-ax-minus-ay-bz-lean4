@@ -10,6 +10,7 @@ open MonoDiff
 #check @Mmin_eq_b1
 #check @monoTriples_colMul
 #check @lower_bound
+#check @fejer
 #print axioms Mmin_eq
 #print axioms Mmin_eq_b1
 #print axioms monoTriples_colMul
